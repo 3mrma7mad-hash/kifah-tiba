@@ -182,7 +182,12 @@
       lastSrc = src;
       var f;
       try { f = decodeURIComponent(src.split('/').pop()); } catch (err) { f = src.split('/').pop(); }
-      var el = document.querySelector('[data-src="' + f + '"], [data-file="' + f + '"]');
+      var el = null;
+      var all = document.querySelectorAll('[data-src],[data-file]');
+      for (var i = 0; i < all.length; i++) {
+        var v = all[i].getAttribute('data-src') || all[i].getAttribute('data-file') || '';
+        if (v === f || v.slice(-(f.length + 1)) === '/' + f) { el = all[i]; break; }
+      }
       if (!el) return;
       if (Date.now() - userAt < 8000) return;
       var target = el.closest('article, section') || el;

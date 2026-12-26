@@ -230,3 +230,75 @@ footer .sep{color:var(--line);margin:0 6px}
 
 /* keep the followed section clear of the sticky top bar */
 article,section{scroll-margin-top:84px}
+
+/* wide tables on phones: stack each row into a card instead of hiding a column */
+@media (max-width:620px){
+  .tablewrap{overflow:visible}
+  table.evidence{display:block;min-width:0;border:0}
+  table.evidence tbody{display:block}
+  table.evidence tr{display:block;border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 12px;margin:0 0 12px;background:var(--bg-2)}
+  table.evidence tr:nth-child(even) td{background:none}
+  table.evidence th{display:none}
+  table.evidence td{display:block;border:0;padding:5px 0;width:auto!important}
+  table.evidence td+td{border-top:1px solid var(--line-soft);margin-top:4px;padding-top:7px}
+  table.evidence td::before{content:attr(data-label);display:block;font-size:11px;color:var(--gold-dim);
+    margin-bottom:2px}
+}
+
+/* ---------- print / PDF ---------- */
+@media print{
+  @page{size:A4;margin:16mm 15mm 18mm}
+  :root{--bg:#fff;--bg-2:#fbfaf6;--panel:#fff;--line:#cbc4b2;--line-soft:#e4dfd1;
+        --ink:#131211;--ink-2:#2c2b27;--muted:#5b594f;--gold:#7a5c1e;--gold-dim:#7a5c1e}
+  html,body{background:#fff!important;color:#131211!important}
+  body{font-size:11.3pt;line-height:1.8}
+  body::before,.progress,.topbar,.timeline,.chips,.mini,.player,.keypoints,.actions,.notice,.hint,.sep{display:none!important}
+  main{max-width:none;margin:0;padding:0}
+  .hero{padding:0 0 8mm;border-bottom:1px solid var(--line);margin-bottom:8mm}
+  .hero-in{max-width:none}
+  .hero h1{font-size:28pt;margin:2mm 0 3mm}
+  .hero .kicker{font-size:9pt;letter-spacing:.04em;color:var(--gold)}
+  .hero-sub{font-size:12pt;color:#2c2b27}
+  .qbox{border:1px solid var(--line);background:#fbfaf6;padding:5mm;margin:5mm 0}
+  .qbox span{color:var(--gold);font-size:9pt}
+  .qbox p{font-size:11.5pt;margin:1mm 0 0}
+  .hero-meta{font-size:9.6pt;color:#2c2b27;line-height:1.9}
+  article.chapter{break-before:page;page-break-before:always;margin:0;padding:0;border:0}
+  article.chapter:first-of-type{break-before:auto;page-break-before:auto}
+  .ch-head{margin:0 0 5mm}
+  .ch-num{display:inline-block;border:1px solid var(--gold);color:var(--gold);font-size:9pt;
+          padding:0 2mm;margin-bottom:2mm}
+  h2{font-size:16pt;line-height:1.45;margin:0 0 2mm}
+  h4{font-size:11.6pt;margin:5mm 0 1.5mm;color:#131211}
+  p{margin:0 0 3mm;text-align:justify}
+  .lead{font-size:11.6pt}
+  .subq{font-size:10.4pt;color:#3a382f;border-right:2px solid var(--gold);padding-right:3mm}
+  .note{background:#fbfaf6;border:1px solid var(--line);padding:4mm;font-size:10.4pt}
+  blockquote.ev{background:#fbfaf6;border:1px solid var(--line);padding:4mm;font-size:10.6pt}
+  .src{display:block;font-size:9pt;color:var(--gold-dim);margin-top:2mm}
+  .tablewrap{overflow:visible;margin:5mm 0}
+  table.evidence{min-width:0;width:100%;font-size:9.4pt}
+  table.evidence th{background:#f1eee3;color:#131211;border:1px solid var(--line)}
+  table.evidence td{border:1px solid var(--line-soft);color:#2c2b27}
+  table.evidence tr{break-inside:avoid;page-break-inside:avoid}
+  .verdict{background:#fbfaf6;border:1px solid var(--line);padding:5mm;margin:6mm 0;break-inside:avoid}
+  .sources a{color:#2c2b27;text-decoration:none}
+  .sources li{break-inside:avoid;page-break-inside:avoid;margin-bottom:2mm}
+  .names,.foot{border-top:1px solid var(--line);margin-top:6mm;padding-top:3mm;font-size:9.4pt}
+  a{color:#131211!important;text-decoration:none}
+  svg{display:none}
+}
+
+/* PDF download */
+.dl{margin:0 0 26px;text-align:center}
+.dl .pdf{display:inline-block;font-family:'PlexAr',sans-serif;font-size:13px;font-weight:600;
+  color:var(--gold);border:1px solid var(--gold-dim);border-radius:var(--radius);
+  padding:11px 18px;text-decoration:none;transition:.15s}
+.dl .pdf:hover{background:rgba(200,161,91,.08);border-color:var(--gold)}
+@media print{.dl{display:none!important}}
+
+@media print{
+  .hero::after{content:"ديسمبر ٢٠٢٦ — العام الدراسي ٢٠٢٦ / ٢٠٢٧";display:block;margin-top:6mm;
+    font-size:9.4pt;color:#5b594f}
+}
