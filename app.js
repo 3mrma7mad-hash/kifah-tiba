@@ -166,49 +166,57 @@
   onScroll();
 })();
 
-/* follow playback: when the next segment starts on its own, bring its section into view */
+/* follow playback: keep the page on the clip that is actually playing */
 (function () {
-  var lastSrc = null, userAt = 0;
-  function markUser() { userAt = Date.now(); }
-  ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'].forEach(function (t) {
-    document.addEventListener(t, markUser, { passive: true, capture: true });
-  });
-  function goTo(target) {
-    var y = 0, n = target;
-    while (n) { y += n.offsetTop; n = n.offsetParent; }
+  var lastEl = null;
+  function resolveTarget(a) {
+    var src = a.src || a.currentSrc || '';
+    if (!src) return null;
+    var f;
+    try { f = decodeURIComponent(src.split('/').pop()); } catch (err) { f = src.split('/').pop(); }
+    if (!f) return null;
+    var all = document.querySelectorAll('[data-src],[data-file]');
+    for (var i = 0; i < all.length; i++) {
+      var v = all[i].getAttribute('data-src') || all[i].getAttribute('data-file') || '';
+      if (v === f || v.slice(-(f.length + 1)) === '/' + f) { return all[i].closest('article, section') || all[i]; }
+    }
+    var td = document.getElementById('track-data');
+    if (td) {
+      try {
+        var list = JSON.parse(td.textContent);
+        for (var k = 0; k < list.length; k++) {
+          if (list[k].src.split('/').pop() === f) { return document.querySelector('.section[data-track="' + k + '"]'); }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+  function bluntScroll(target) {
     var p = target.parentElement;
     while (p && p !== document.body && p !== document.documentElement) {
-      var cs = window.getComputedStyle(p);
-      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 4) {
-        var rel = target.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop;
-        try { p.scrollTop = rel; } catch (e) {}
+      if (p.scrollHeight > p.clientHeight + 2) {
+        p.scrollTop = p.scrollTop + (target.getBoundingClientRect().top - p.getBoundingClientRect().top);
       }
       p = p.parentElement;
     }
-    try { window.scrollTo(0, y); } catch (e) { window.scrollTo(0, y); }
+    var y = target.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
+    window.scrollTo(0, y);
   }
-  function hook(a) {
+  function watch(a) {
     if (!a || a.__follow) return;
     a.__follow = true;
-    a.addEventListener('play', function () {
-      var src = a.src || a.currentSrc || '';
-      if (!src || src === lastSrc) return;
-      lastSrc = src;
-      var f;
-      try { f = decodeURIComponent(src.split('/').pop()); } catch (err) { f = src.split('/').pop(); }
-      var el = null;
-      var all = document.querySelectorAll('[data-src],[data-file]');
-      for (var i = 0; i < all.length; i++) {
-        var v = all[i].getAttribute('data-src') || all[i].getAttribute('data-file') || '';
-        if (v === f || v.slice(-(f.length + 1)) === '/' + f) { el = all[i]; break; }
-      }
-      if (!el) return;
-      if (Date.now() - userAt < 8000) return;
-      var target = el.closest('article, section') || el;
-      setTimeout(function () { goTo(target); }, 120);
-    });
+    function tick() {
+      if (a.paused) return;
+      var t = resolveTarget(a);
+      if (!t || t === lastEl) return;
+      lastEl = t;
+      bluntScroll(t);
+    }
+    a.addEventListener('timeupdate', tick);
+    a.addEventListener('loadedmetadata', tick);
+    a.addEventListener('play', tick);
   }
   var op = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { try { hook(this); } catch (e) {} return op.apply(this, arguments); };
-  Array.prototype.forEach.call(document.querySelectorAll('audio,video'), hook);
+  HTMLMediaElement.prototype.play = function () { try { watch(this); } catch (e) {} return op.apply(this, arguments); };
+  Array.prototype.forEach.call(document.querySelectorAll('audio,video'), watch);
 })();
