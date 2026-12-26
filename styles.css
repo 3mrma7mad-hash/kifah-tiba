@@ -227,3 +227,6 @@ footer .sep{color:var(--line);margin:0 6px}
 }
 
 @media (min-width:900px){.topbar{-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* keep the followed section clear of the sticky top bar */
+article,section{scroll-margin-top:84px}
