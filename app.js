@@ -173,20 +173,25 @@
   ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'].forEach(function (t) {
     document.addEventListener(t, markUser, { passive: true, capture: true });
   });
-  document.addEventListener('play', function (e) {
-    var a = e.target;
-    if (!a || a.tagName !== 'AUDIO') return;
-    var src = a.currentSrc || a.src || '';
-    if (!src || src === lastSrc) return;
-    lastSrc = src;
-    var f;
-    try { f = decodeURIComponent(src.split('/').pop()); } catch (err) { f = src.split('/').pop(); }
-    var el = document.querySelector('[data-src="' + f + '"], [data-file="' + f + '"]');
-    if (!el) return;
-    if (Date.now() - userAt < 8000) return;
-    var target = el.closest('article, section') || el;
-    setTimeout(function () {
-      try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { target.scrollIntoView(); }
-    }, 120);
-  }, true);
+  function hook(a) {
+    if (!a || a.__follow) return;
+    a.__follow = true;
+    a.addEventListener('play', function () {
+      var src = a.currentSrc || a.src || '';
+      if (!src || src === lastSrc) return;
+      lastSrc = src;
+      var f;
+      try { f = decodeURIComponent(src.split('/').pop()); } catch (err) { f = src.split('/').pop(); }
+      var el = document.querySelector('[data-src="' + f + '"], [data-file="' + f + '"]');
+      if (!el) return;
+      if (Date.now() - userAt < 8000) return;
+      var target = el.closest('article, section') || el;
+      setTimeout(function () {
+        try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { target.scrollIntoView(); }
+      }, 120);
+    });
+  }
+  var op = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { try { hook(this); } catch (e) {} return op.apply(this, arguments); };
+  Array.prototype.forEach.call(document.querySelectorAll('audio,video'), hook);
 })();
