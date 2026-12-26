@@ -173,11 +173,26 @@
   ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'].forEach(function (t) {
     document.addEventListener(t, markUser, { passive: true, capture: true });
   });
+  function goTo(target) {
+    var sc = null, p = target.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      var cs = window.getComputedStyle(p);
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 4) { sc = p; break; }
+      p = p.parentElement;
+    }
+    if (sc) {
+      var top = target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+      try { sc.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { sc.scrollTop = top; }
+    } else {
+      var y = target.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
+      try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, y); }
+    }
+  }
   function hook(a) {
     if (!a || a.__follow) return;
     a.__follow = true;
     a.addEventListener('play', function () {
-      var src = a.currentSrc || a.src || '';
+      var src = a.src || a.currentSrc || '';
       if (!src || src === lastSrc) return;
       lastSrc = src;
       var f;
@@ -191,9 +206,7 @@
       if (!el) return;
       if (Date.now() - userAt < 8000) return;
       var target = el.closest('article, section') || el;
-      setTimeout(function () {
-        try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { target.scrollIntoView(); }
-      }, 120);
+      setTimeout(function () { goTo(target); }, 120);
     });
   }
   var op = HTMLMediaElement.prototype.play;
