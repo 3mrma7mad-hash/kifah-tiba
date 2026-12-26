@@ -225,3 +225,5 @@ footer .sep{color:var(--line);margin:0 6px}
   .chapter{padding-top:52px}
   .keypoints li{font-size:16px}
 }
+
+@media (min-width:900px){.topbar{-webkit-backdrop-filter:none;backdrop-filter:none}}
