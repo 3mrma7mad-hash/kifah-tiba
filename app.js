@@ -183,9 +183,13 @@
     if (sc) {
       var top = target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
       try { sc.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { sc.scrollTop = top; }
+      setTimeout(function () { if (Math.abs(sc.scrollTop - top) > 6) sc.scrollTop = top; }, 500);
     } else {
       var y = target.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
       try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, y); }
+      setTimeout(function () {
+        if (Math.abs((window.pageYOffset || document.documentElement.scrollTop || 0) - y) > 6) window.scrollTo(0, y);
+      }, 500);
     }
   }
   function hook(a) {
