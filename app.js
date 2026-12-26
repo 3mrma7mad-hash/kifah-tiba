@@ -174,23 +174,18 @@
     document.addEventListener(t, markUser, { passive: true, capture: true });
   });
   function goTo(target) {
-    var sc = null, p = target.parentElement;
+    var y = 0, n = target;
+    while (n) { y += n.offsetTop; n = n.offsetParent; }
+    var p = target.parentElement;
     while (p && p !== document.body && p !== document.documentElement) {
       var cs = window.getComputedStyle(p);
-      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 4) { sc = p; break; }
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 4) {
+        var rel = target.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop;
+        try { p.scrollTop = rel; } catch (e) {}
+      }
       p = p.parentElement;
     }
-    if (sc) {
-      var top = target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-      try { sc.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { sc.scrollTop = top; }
-      setTimeout(function () { if (Math.abs(sc.scrollTop - top) > 6) sc.scrollTop = top; }, 500);
-    } else {
-      var y = target.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
-      try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, y); }
-      setTimeout(function () {
-        if (Math.abs((window.pageYOffset || document.documentElement.scrollTop || 0) - y) > 6) window.scrollTo(0, y);
-      }, 500);
-    }
+    try { window.scrollTo(0, y); } catch (e) { window.scrollTo(0, y); }
   }
   function hook(a) {
     if (!a || a.__follow) return;
