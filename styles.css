@@ -303,3 +303,20 @@ article,section{scroll-margin-top:84px}
   .hero::after{content:"ديسمبر ٢٠٢٦ — العام الدراسي ٢٠٢٦ / ٢٠٢٧";display:block;margin-top:6mm;
     font-size:9.4pt;color:#5b594f}
 }
+
+/* phone: comfortable touch targets */
+@media (max-width:900px){
+  .chip{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .rate,.player .rate{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+}
+
+/* phone: make the timeline obviously scrollable and fully reachable */
+.tl-hint{display:none;font-family:'PlexAr',sans-serif;font-size:11px;color:var(--muted);margin:8px 0 0}
+@media (max-width:620px){
+  .tl{scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-inline-end:26px;scrollbar-width:thin}
+  .tl::-webkit-scrollbar{display:block;height:4px}
+  .tl::-webkit-scrollbar-thumb{background:var(--line-2,#5a635d);border-radius:4px}
+  .tl::-webkit-scrollbar-track{background:transparent}
+  .tl li{scroll-snap-align:start;width:134px}
+  .tl-hint{display:block}
+}
