@@ -240,6 +240,7 @@ article,section{scroll-margin-top:84px}
     padding:10px 12px;margin:0 0 12px;background:var(--bg-2)}
   table.evidence tr:nth-child(even) td{background:none}
   table.evidence th{display:none}
+  table.evidence tr.thead{display:none}
   table.evidence td{display:block;border:0;padding:5px 0;width:auto!important}
   table.evidence td+td{border-top:1px solid var(--line-soft);margin-top:4px;padding-top:7px}
   table.evidence td::before{content:attr(data-label);display:block;font-size:11px;color:var(--gold-dim);
