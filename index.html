@@ -453,6 +453,9 @@ body.video .scrim{background:
   .s4-plate,.s4-fig{transform:none!important}
   .scene-sec .copy>*{opacity:1!important;transform:none!important;transition:none!important}
 }
+/* still plates — the picture stays exactly as it was generated: no zoom, no drift, no light or grain motion */
+.s4-plate,.s4-fig{transform:none!important}
+.s4 .s4-i,.s4-light,.s4-grain,.s4-ev,.s4-ev::before,.s4-ev::after{animation:none!important}
 /* preview marker */
 .pvchip{position:fixed;z-index:44;left:var(--pad);top:calc(var(--tb,64px) - 6px);
   font-family:'PlexAr',sans-serif;font-size:10.5px;letter-spacing:.6px;color:var(--gold);
@@ -590,11 +593,8 @@ function buildSections(){
         +(S.fig?';--fig:url('+S.fig+')':'')+(S.figTall?';--fig-tall:url('+S.figTall+')':'')
         +(S.grade?';--grade:'+S.grade:'');
       bg.innerHTML='<div class="s4 ev-'+S.ev+(S.fit?' fit':'')+'" data-atmos="'+S.atmos+'" data-accent="'+S.accent+'" style="'+st+'">'
-        +'<div class="s4-l s4-plate"><div class="s4-i"></div>'
-        +(S.vid?'<video class="s4-v" muted playsinline loop preload="none" poster="'+S.post+'" data-src="'+S.vid+'"></video>':'')
-        +'</div>'
+        +'<div class="s4-l s4-plate"><div class="s4-i"></div></div>'
         +(S.fig?'<div class="s4-l s4-fig"><div class="s4-i"></div></div>':'')
-        +'<canvas class="s4-smoke"></canvas>'
         +'<div class="s4-light lt-'+S.lt+'"></div><div class="s4-ev"></div>'
         +'<div class="s4-grain"></div><div class="s4-shade"></div>'
         +'</div>';
@@ -660,7 +660,7 @@ function initAudio(){
     const a=new Audio(); a.preload='none';
     a.src='https://3mrma7mad-hash.github.io/kifah-tiba/'+s.audio;
     a.addEventListener('timeupdate',()=>{ if(i===A.cur){ paintPlayer(); followTick(); } });
-    a.addEventListener('ended',paintPlayer);
+    a.addEventListener('ended',()=>{ paintPlayer(); chainEnded(i); });
     A.els[i]=a;
   });
 }
@@ -722,6 +722,32 @@ function followLoop(){
   F.raf=requestAnimationFrame(followLoop);
 }
 function followTick(){ if(F.on&&!F.raf){ F.raf=requestAnimationFrame(followLoop); } }
+// ---------- chained playback: when a chapter ends, move to the next one and start it ----------
+const CH={raf:0};
+function nextWithAudio(i){ for(let k=i+1;k<SEC.length;k++){ if(A.els[k]) return k; } return -1; }
+function chainEnded(i){
+  if(i!==A.cur) return;
+  if(!F.on||A.userPaused) return;
+  const j=nextWithAudio(i);
+  if(j<0) return;
+  const el=scrollerEl();
+  const from=el.scrollTop;
+  const to=(tops[j]||0)+window.innerHeight*0.05;
+  const dist=to-from;
+  const dur=Math.max(600,Math.min(1100,Math.abs(dist)*0.6));
+  const t0=performance.now();
+  if(CH.raf) cancelAnimationFrame(CH.raf);
+  const step=(t)=>{
+    if(!F.on||A.userPaused){ CH.raf=0; return; }
+    const p=Math.min(1,(t-t0)/dur);
+    const e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    el.scrollTop=from+dist*e;
+    onScroll();
+    if(p<1){ CH.raf=requestAnimationFrame(step); }
+    else{ CH.raf=0; onScroll(); playIdx(j); followTick(); }
+  };
+  CH.raf=requestAnimationFrame(step);
+}
 function stopFollow(e){
   if(!F.armed)return;
   if(e&&e.target&&e.target.closest&&e.target.closest('#player'))return;
@@ -779,11 +805,6 @@ function onScroll(){
     cw.style.setProperty('--py',pr.toFixed(3));
     cw.style.setProperty('--px',(pr*0.4).toFixed(3));
   });
-  for(let q=0;q<sceneWraps.length;q++){
-    const o=sceneWraps[q], t=tops[o.idx]||0, h=heights[o.idx]||vh;
-    const pr=Math.max(-1,Math.min(1,((y+vh*0.5)-(t+h*0.5))/(vh*0.85)));
-    o.wrap.style.setProperty('--p',pr.toFixed(3));
-  }
   const mid=y+vh*0.52;
   let i=0; for(let k=0;k<tops.length;k++){ if(tops[k]<=mid)i=k; }
   if(i!==active){ active=i; $$('.dot').forEach(d=>d.classList.toggle('on',+d.dataset.i===i)); showVideo(i); playIdx(i); }
@@ -807,6 +828,7 @@ function setupReveal(){
 }
 function boot(){
   buildSections(); initAudio(); measure(); onScroll(); setupReveal();
+  window.__kt={get A(){return A},get F(){return F},get active(){return active},get tops(){return tops}};
   // audio plays on its own and keeps playing; browsers need one gesture before sound, so arm the first one
   const startAudio=()=>{ if(A.userPaused) return; if(A.cur<0) A.cur=Math.max(0,active); playIdx(A.cur); };
   const firstGesture=()=>{ startAudio(); ['pointerdown','touchstart','keydown','wheel','scroll'].forEach(e=>window.removeEventListener(e,firstGesture)); };
