@@ -821,7 +821,7 @@ function boot(){
   }
   $('#pfollow').addEventListener('click',()=>{ F.on=!F.on; paintFollow(); if(F.on) followTick(); });
   ['pointerdown','touchstart','wheel','keydown'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
-  window.addEventListener('scroll',()=>{ if(performance.now()-F.setAt<160)return; stopFollow(); },{passive:true});
+  window.addEventListener('touchmove',stopFollow,{passive:true});
   paintFollow();
   $('#pplay').addEventListener('click',()=>{
     const a=A.els[A.cur]; if(!a)return;
