@@ -800,6 +800,7 @@ function boot(){
     $('#gate').classList.add('hide');
     document.body.classList.remove('locked');
     A.userPaused=false;
+    F.on=true; paintFollow();
     playIdx(Math.max(0,active));
     setTimeout(()=>{measure();onScroll();},300);
   });
@@ -820,7 +821,7 @@ function boot(){
     });
   }
   $('#pfollow').addEventListener('click',()=>{ F.on=!F.on; paintFollow(); if(F.on) followTick(); });
-  ['pointerdown','touchstart','wheel','keydown'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
+  ['touchmove','wheel'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
   window.addEventListener('touchmove',stopFollow,{passive:true});
   paintFollow();
   $('#pplay').addEventListener('click',()=>{
