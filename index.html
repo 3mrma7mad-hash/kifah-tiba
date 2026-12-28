@@ -457,17 +457,17 @@ body.video .scrim{background:
 .s4-plate,.s4-fig{transform:none!important}
 .s4 .s4-i,.s4-light,.s4-grain,.s4-ev,.s4-ev::before,.s4-ev::after{animation:none!important}
 /* ===== sideways chapters: one panel per chapter, a swipe flips to the next ===== */
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #story{direction:rtl;display:flex;flex-direction:row;flex-wrap:nowrap;
   height:100vh;height:100dvh;width:100vw;
   overflow-x:auto;overflow-y:hidden;
   scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
-  overscroll-behavior-x:contain;scrollbar-width:none}
+  overscroll-behavior:contain;scrollbar-width:none}
 #story::-webkit-scrollbar{display:none}
 #story>section.sec,#story>footer{direction:rtl;flex:0 0 100vw;width:100vw;
   height:100vh;height:100dvh;min-height:0;
   overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
-  scroll-snap-align:start;scroll-snap-stop:always;overscroll-behavior-y:contain}
+  scroll-snap-align:start;scroll-snap-stop:always;overscroll-behavior:contain}
 #story>section.sec{flex-direction:column;justify-content:flex-start;align-items:stretch;scrollbar-width:none}
 #story>section.sec::-webkit-scrollbar{display:none}
 #story>section.sec>.copy{margin-top:auto}
@@ -522,15 +522,7 @@ html,body{height:100%;overflow:hidden}
 
 <main id="story"></main>
 
-<footer>
-  <div class="foot-in">
-    <h2>نهاية المقطع التجريبي</h2>
-    <p>دي عيّنة من أول جزءين بس: المقدمة وأواريس. باقي المحاور (سقنن رع، كامس، المرأة، معارك أحمس، التحليل، الخلاصة) هتتبني بنفس الطريقة بعد ما تشوف دي.</p>
-    <p class="meta">مشروع التاريخ الوطني · مجموعة «إيد واحدة» · السرو الثانوية بنين<br>النص من بحث «كفاح طيبة» الأصلي — <a href="https://3mrma7mad-hash.github.io/kifah-tiba/" target="_blank" rel="noopener">الصفحة الأصلية</a></p>
-  </div>
-</footer>
 
-<div class="hintscroll" id="hint"><span>اسكرول</span><i></i></div>
 
 <div class="player" id="player">
   <button class="pbtn" id="pplay"></button>
@@ -823,7 +815,6 @@ function setupReveal(){
 }
 function boot(){
   buildSections();
-  const ft=document.querySelector('footer'); if(ft&&ft.parentNode!==$('#story')) $('#story').appendChild(ft);
   initAudio(); measure(); onScroll(); setupReveal();
   window.__kt={get A(){return A},get F(){return F},get active(){return active},get tops(){return tops}};
   // audio plays on its own and keeps playing; browsers need one gesture before sound, so arm the first one
@@ -839,6 +830,18 @@ function boot(){
   storyEl.addEventListener('scroll',onScroll,{passive:true});
   // a mouse wheel flips chapters sideways too, instead of doing nothing
   let wheelAt=0;
+  // at the two ends there is nothing left to scroll: swallow the horizontal drag so the browser's
+  // back gesture cannot fire and take him off the page
+  let tsx=0,tsy=0;
+  document.addEventListener('touchstart',e=>{ const t=e.touches[0]; if(t){ tsx=t.clientX; tsy=t.clientY; } },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    const t=e.touches[0]; if(!t) return;
+    const dx=t.clientX-tsx, dy=t.clientY-tsy;
+    if(Math.abs(dx)<=Math.abs(dy)) return;
+    const min=-(storyEl.scrollWidth-storyEl.clientWidth);
+    const atStart=storyEl.scrollLeft>=-1, atEnd=storyEl.scrollLeft<=min+1;
+    if((dx>0&&atStart)||(dx<0&&atEnd)) e.preventDefault();
+  },{passive:false});
   storyEl.addEventListener('wheel',e=>{
     if(Math.abs(e.deltaY)<=Math.abs(e.deltaX)) return;
     e.preventDefault();
