@@ -667,20 +667,30 @@ function paintPlayer(){
 const SK={drag:false,r:0};
 function skRatio(clientX){const t=$('#ptrack');if(!t)return 0;const b=t.getBoundingClientRect();const v=(b.right-clientX)/b.width;return Math.max(0,Math.min(1,v));}
 function skApply(r){const a=A.els[A.cur];if(!a)return;const d=a.duration||0;if(d)a.currentTime=Math.max(0,Math.min(d,r*d));}
-const F={on:true,prog:false,timer:0,armed:false};
+const F={on:true,armed:false,raf:0,setAt:0};
 setTimeout(()=>{F.armed=true;},2600);
 function paintFollow(){const b=$('#pfollow');if(!b)return;b.classList.toggle('on',F.on);b.textContent=F.on?'تتبع تلقائي':'تتبع مقفول';}
-function followTick(){
-  if(!F.on)return;
-  const a=A.els[A.cur]; if(!a||a.paused)return;
-  const d=a.duration||0; if(!d)return;
-  const sec=document.querySelectorAll('.sec')[active]; if(!sec)return;
-  const top=sec.getBoundingClientRect().top+window.scrollY, h=sec.offsetHeight||1;
-  const p=Math.max(0,Math.min(1,a.currentTime/d));
-  const target=top+p*Math.max(0,h-window.innerHeight*0.62);
-  F.prog=true; window.scrollTo({top:target,behavior:'smooth'});
-  clearTimeout(F.timer); F.timer=setTimeout(()=>{F.prog=false;},800);
+function scrollerEl(){ return document.scrollingElement || document.documentElement || document.body; }
+function followLoop(){
+  if(!F.on){ F.raf=0; return; }
+  const a=A.els[A.cur];
+  if(!a||a.paused||a.ended){ F.raf=0; return; }
+  const d=a.duration||0;
+  const sec=document.querySelectorAll('.sec')[active];
+  if(sec&&d>0){
+    const el=scrollerEl();
+    const top=sec.getBoundingClientRect().top+el.scrollTop;
+    const h=sec.offsetHeight||1;
+    const p=Math.max(0,Math.min(1,a.currentTime/d));
+    const room=Math.max(0,h-window.innerHeight*0.62);
+    const target=top+p*room;
+    const cur=el.scrollTop;
+    const diff=target-cur;
+    if(Math.abs(diff)>1){ F.setAt=performance.now(); el.scrollTop=cur+diff*0.10; }
+  }
+  F.raf=requestAnimationFrame(followLoop);
 }
+function followTick(){ if(F.on&&!F.raf){ F.raf=requestAnimationFrame(followLoop); } }
 function stopFollow(e){
   if(!F.armed)return;
   if(e&&e.target&&e.target.closest&&e.target.closest('#player'))return;
@@ -778,12 +788,23 @@ function boot(){
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',()=>{measure();onScroll();});
   $('#go').addEventListener('click',()=>{
+    // fullscreen must be requested inside this gesture; failure is silent and harmless
+    try{
+      const el=document.documentElement;
+      const rq=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+      if(rq&&!document.fullscreenElement&&!document.webkitFullscreenElement){
+        const pr=rq.call(el,{navigationUI:'hide'});
+        if(pr&&pr.catch)pr.catch(()=>{});
+      }
+    }catch(_){}
     $('#gate').classList.add('hide');
     document.body.classList.remove('locked');
     A.userPaused=false;
     playIdx(Math.max(0,active));
     setTimeout(()=>{measure();onScroll();},300);
   });
+  const onFsChange=()=>{ setTimeout(()=>{ measure(); onScroll(); if(F.on) followTick(); },140); };
+  ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,onFsChange));
   const trk=$('#ptrack');
   if(trk){
     const start=e=>{ SK.drag=true; SK.r=skRatio(e.clientX); paintPlayer(); try{trk.setPointerCapture(e.pointerId);}catch(_){} };
@@ -800,7 +821,7 @@ function boot(){
   }
   $('#pfollow').addEventListener('click',()=>{ F.on=!F.on; paintFollow(); if(F.on) followTick(); });
   ['pointerdown','touchstart','wheel','keydown'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
-  window.addEventListener('scroll',()=>{ if(!F.prog) stopFollow(); },{passive:true});
+  window.addEventListener('scroll',()=>{ if(performance.now()-F.setAt<160)return; stopFollow(); },{passive:true});
   paintFollow();
   $('#pplay').addEventListener('click',()=>{
     const a=A.els[A.cur]; if(!a)return;
