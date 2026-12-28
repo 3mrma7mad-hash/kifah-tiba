@@ -458,7 +458,7 @@ body.video .scrim{background:
 .s4 .s4-i,.s4-light,.s4-grain,.s4-ev,.s4-ev::before,.s4-ev::after{animation:none!important}
 /* ===== sideways chapters: one panel per chapter, a swipe flips to the next ===== */
 html,body{height:100%;overflow:hidden}
-#story{direction:ltr;display:flex;flex-direction:row;flex-wrap:nowrap;
+#story{direction:rtl;display:flex;flex-direction:row;flex-wrap:nowrap;
   height:100vh;height:100dvh;width:100vw;
   overflow-x:auto;overflow-y:hidden;
   scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
@@ -714,46 +714,26 @@ function skApply(r){const a=A.els[A.cur];if(!a)return;const d=a.duration||0;if(d
 const F={on:true,raf:0,armTimer:0};
 function paintFollow(){}
 function scrollerEl(){ return $('#story'); }
-function followLoop(){
-  if(!F.on){ F.raf=0; return; }
-  const a=A.els[A.cur];
-  if(!a||a.paused||a.ended){ F.raf=0; return; }
-  const d=a.duration||0;
-  const story=$('#story'), sec=secs[active];
-  if(story&&d>0){
-    // the chapter holds its panel; only its own text pans, and only when it is taller than the screen
-    const want=lefts[active]||0, dx=want-story.scrollLeft;
-    if(Math.abs(dx)>1) story.scrollLeft=story.scrollLeft+dx*0.16;
-    if(sec){
-      const room=sec.scrollHeight-sec.clientHeight;
-      if(room>6){
-        const p=Math.max(0,Math.min(1,a.currentTime/d));
-        const diff=p*room-sec.scrollTop;
-        if(Math.abs(diff)>1) sec.scrollTop=sec.scrollTop+diff*0.10;
-      }
-    }
-  }
-  F.raf=requestAnimationFrame(followLoop);
-}
-function followTick(){ if(F.on&&!F.raf){ F.raf=requestAnimationFrame(followLoop); } }
+// no auto-follow: the page stays exactly where he put it while the narration plays
+function followTick(){}
 // ---------- chained playback: when a chapter ends, move to the next one and start it ----------
 const CH={raf:0};
 function nextWithAudio(i){ for(let k=i+1;k<SEC.length;k++){ if(A.els[k]) return k; } return -1; }
 function chainEnded(i){
   if(i!==A.cur) return;
-  if(!F.on||A.userPaused) return;
+  if(A.userPaused) return;
   const j=nextWithAudio(i);
   if(j<0) return;
   const el=scrollerEl();
   if(!el) return;
   const from=el.scrollLeft;
-  const to=lefts[j]||0;
+  const to=posOf(j);
   const dist=to-from;
   const dur=Math.max(600,Math.min(1100,Math.abs(dist)*0.6));
   const t0=performance.now();
   if(CH.raf) cancelAnimationFrame(CH.raf);
   const step=(t)=>{
-    if(!F.on||A.userPaused){ CH.raf=0; return; }
+    if(A.userPaused){ CH.raf=0; return; }
     const p=Math.min(1,(t-t0)/dur);
     const e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
     el.scrollLeft=from+dist*e;
@@ -763,13 +743,7 @@ function chainEnded(i){
   };
   CH.raf=requestAnimationFrame(step);
 }
-function stopFollow(e){
-  if(e&&e.target&&e.target.closest&&e.target.closest('#player'))return;
-  if(!F.on)return;
-  F.on=false;
-  clearTimeout(F.armTimer);
-  F.armTimer=setTimeout(()=>{ F.on=true; followTick(); },900);
-}
+function stopFollow(e){}
 
 // ---------- video layer ----------
 function showVideo(i){
@@ -796,7 +770,13 @@ function showVideo(i){
 
 // ---------- scroll ----------
 let secs=[],lefts=[],tops=[],heights=[],active=-1;
-function measure(){ secs=$$('.sec'); lefts=secs.map(s=>s.offsetLeft); tops=lefts; heights=secs.map(s=>s.offsetHeight);
+// RTL scrolling: content moves right as scrollLeft goes negative, so one unit of scrollLeft moves a panel one pixel
+function posOf(i){
+  const story=$('#story'), s=secs[i]; if(!story||!s) return 0;
+  const d=s.getBoundingClientRect().left-story.getBoundingClientRect().left;
+  return story.scrollLeft+d;
+}
+function measure(){ secs=$$('.sec'); heights=secs.map(s=>s.offsetHeight); lefts=secs.map((s,i)=>posOf(i)); tops=lefts;
   const tb=$('.topbar'), pl=$('#player'), rl=$('#rail');
   const tv=tb?tb.getBoundingClientRect().height:0;
   const bv=(pl&&getComputedStyle(pl).display!=='none')?pl.getBoundingClientRect().height:0;
@@ -811,14 +791,21 @@ function measure(){ secs=$$('.sec'); lefts=secs.map(s=>s.offsetLeft); tops=lefts
 }
 function onScroll(){
   const story=$('#story'); if(!story) return;
-  const x=story.scrollLeft, vw=window.innerWidth;
+  const vw=window.innerWidth;
   const max=story.scrollWidth-story.clientWidth;
+  const x=Math.abs(story.scrollLeft);
   $('.hair i').style.width=(max>0?Math.min(100,x/max*100):0)+'%';
-  const mid=x+vw*0.52;
-  let i=0; for(let k=0;k<lefts.length;k++){ if(lefts[k]<=mid)i=k; }
+  const box=story.getBoundingClientRect(), mid=box.left+vw*0.5;
+  let i=0, best=Infinity;
+  for(let k=0;k<secs.length;k++){
+    const r=secs[k].getBoundingClientRect();
+    if(r.left<=mid&&r.right>=mid){ i=k; best=0; break; }
+    const dist=Math.min(Math.abs(r.left-mid),Math.abs(r.right-mid));
+    if(dist<best){ best=dist; i=k; }
+  }
   if(i!==active){ active=i; $$('.dot').forEach(d=>d.classList.toggle('on',+d.dataset.i===i)); showVideo(i); playIdx(i); }
 }
-function jumpTo(i){ const story=$('#story'); if(!story) return; story.scrollTo({left:lefts[i]||0,behavior:'smooth'}); setTimeout(onScroll,340); }
+function jumpTo(i){ const story=$('#story'); if(!story) return; story.scrollTo({left:posOf(i),behavior:'smooth'}); setTimeout(onScroll,340); }
 
 function setupReveal(){
   if(!('IntersectionObserver' in window)) return;
@@ -856,10 +843,10 @@ function boot(){
     if(Math.abs(e.deltaY)<=Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now=performance.now(); if(now-wheelAt<520) return; wheelAt=now;
-    const j=Math.max(0,Math.min(lefts.length-1,active+(e.deltaY>0?1:-1)));
-    storyEl.scrollTo({left:lefts[j]||0,behavior:'smooth'});
+    const j=Math.max(0,Math.min(secs.length-1,active+(e.deltaY>0?1:-1)));
+    jumpTo(j);
   },{passive:false});
-  const realign=()=>{ if(storyEl&&active>=0) storyEl.scrollLeft=lefts[active]||0; };
+  const realign=()=>{ if(storyEl&&active>=0) storyEl.scrollLeft=posOf(active); };
   window.addEventListener('resize',()=>{measure();realign();onScroll();});
   $('#go').addEventListener('click',()=>{
     // fullscreen must be requested inside this gesture; failure is silent and harmless
@@ -879,7 +866,7 @@ function boot(){
     playIdx(Math.max(0,active));
     setTimeout(()=>{measure();onScroll();},300);
   });
-  const onFsChange=()=>{ setTimeout(()=>{ measure(); if(storyEl&&active>=0) storyEl.scrollLeft=lefts[active]||0; onScroll(); if(F.on) followTick(); },140); };
+  const onFsChange=()=>{ setTimeout(()=>{ measure(); if(storyEl&&active>=0) storyEl.scrollLeft=posOf(active); onScroll(); if(F.on) followTick(); },140); };
   ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,onFsChange));
   const trk=$('#ptrack');
   if(trk){
@@ -895,8 +882,6 @@ function boot(){
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ a.currentTime=Math.max(0,Math.min(d,a.currentTime+(e.key==='ArrowRight'?5:-5))); e.preventDefault(); paintPlayer(); }
     });
   }
-  ['touchmove','wheel'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
-  window.addEventListener('touchmove',stopFollow,{passive:true});
   paintFollow();
   $('#pplay').addEventListener('click',()=>{
     const a=A.els[A.cur]; if(!a)return;
