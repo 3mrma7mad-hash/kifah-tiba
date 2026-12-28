@@ -175,6 +175,16 @@ details.more .full::-webkit-scrollbar-thumb{background:var(--line);border-radius
 .player .ptrack{height:2px;background:var(--line);margin-top:6px;border-radius:2px;overflow:hidden}
 .player .ptrack i{display:block;height:100%;width:0;background:var(--gold)}
 .player .ptime{font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.player .ptrack{height:26px;background:transparent;margin-top:0;border-radius:0;overflow:visible;position:relative;
+  cursor:pointer;touch-action:none;display:flex;align-items:center}
+.player .ptrack::before{content:'';position:absolute;left:0;right:0;top:50%;height:3px;transform:translateY(-50%);
+  background:rgba(255,255,255,.16);border-radius:2px}
+.player .ptrack i{position:relative;display:block;height:3px;width:0;background:var(--gold);border-radius:2px;z-index:1}
+.player .ptrack i::after{content:'';position:absolute;left:-6px;top:50%;width:12px;height:12px;border-radius:50%;
+  background:var(--gold);transform:translateY(-50%);box-shadow:0 0 0 4px rgba(200,161,91,.16)}
+.player #pfollow{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:100px;
+  padding:5px 9px;flex:0 0 auto;letter-spacing:.2px;transition:.2s}
+.player #pfollow.on{color:var(--gold);border-color:rgba(200,161,91,.55);background:rgba(200,161,91,.10)}
 .player .next{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:100px;padding:4px 10px;white-space:nowrap}
 
 /* ---------- gate ---------- */
@@ -477,8 +487,9 @@ body.video .scrim{background:
 
 <div class="player" id="player">
   <button class="pbtn" id="pplay"></button>
-  <div class="meta"><div class="pname" id="pname"></div><div class="ptrack"><i></i></div></div>
+  <div class="meta"><div class="pname" id="pname"></div><div class="ptrack" id="ptrack" role="slider" tabindex="0" aria-label="موضع الصوت"><i></i></div></div>
   <div class="ptime" id="ptime">0:00</div>
+  <button class="topbtn" id="pfollow">تتبع تلقائي</button>
   <button class="topbtn" id="pnext">التالي</button>
 </div>
 
@@ -617,7 +628,7 @@ function initAudio(){
     if(!s.audio){A.els[i]=null;return;}
     const a=new Audio(); a.preload='none';
     a.src='https://3mrma7mad-hash.github.io/kifah-tiba/'+s.audio;
-    a.addEventListener('timeupdate',()=>{ if(i===A.cur) paintPlayer(); });
+    a.addEventListener('timeupdate',()=>{ if(i===A.cur){ paintPlayer(); followTick(); } });
     a.addEventListener('ended',paintPlayer);
     A.els[i]=a;
   });
@@ -644,11 +655,36 @@ function paintPlayer(){
   const a=A.els[A.cur];
   $('#pname').textContent=s.title||s.headline;
   const cur=a?a.currentTime:0,dur=(a&&a.duration)||0;
-  $('.ptrack i').style.width=dur?(cur/dur*100)+'%':'0%';
-  $('#ptime').textContent=fmt(cur)+(dur?' / '+fmt(dur):'');
+  const rr=SK.drag?SK.r:(dur?Math.min(1,cur/dur):0);
+  $('.ptrack i').style.width=(rr*100)+'%';
+  $('#ptime').textContent=fmt(SK.drag?rr*dur:cur)+(dur?' / '+fmt(dur):'');
   $('#pplay').innerHTML=(a&&!a.paused)?ICO.pause:ICO.play;
   $$('.snd').forEach(n=>n.classList.toggle('live',n.dataset.for===s.id&&a&&!a.paused));
   $('#pmute').textContent=A.muted?'الصوت مقفول':'الصوت شغال';
+}
+
+// ---------- seek + follow ----------
+const SK={drag:false,r:0};
+function skRatio(clientX){const t=$('#ptrack');if(!t)return 0;const b=t.getBoundingClientRect();const v=(b.right-clientX)/b.width;return Math.max(0,Math.min(1,v));}
+function skApply(r){const a=A.els[A.cur];if(!a)return;const d=a.duration||0;if(d)a.currentTime=Math.max(0,Math.min(d,r*d));}
+const F={on:true,prog:false,timer:0,armed:false};
+setTimeout(()=>{F.armed=true;},2600);
+function paintFollow(){const b=$('#pfollow');if(!b)return;b.classList.toggle('on',F.on);b.textContent=F.on?'تتبع تلقائي':'تتبع مقفول';}
+function followTick(){
+  if(!F.on)return;
+  const a=A.els[A.cur]; if(!a||a.paused)return;
+  const d=a.duration||0; if(!d)return;
+  const sec=document.querySelectorAll('.sec')[active]; if(!sec)return;
+  const top=sec.getBoundingClientRect().top+window.scrollY, h=sec.offsetHeight||1;
+  const p=Math.max(0,Math.min(1,a.currentTime/d));
+  const target=top+p*Math.max(0,h-window.innerHeight*0.62);
+  F.prog=true; window.scrollTo({top:target,behavior:'smooth'});
+  clearTimeout(F.timer); F.timer=setTimeout(()=>{F.prog=false;},800);
+}
+function stopFollow(e){
+  if(!F.armed)return;
+  if(e&&e.target&&e.target.closest&&e.target.closest('#player'))return;
+  if(!F.on)return; F.on=false; paintFollow();
 }
 
 // ---------- video layer ----------
@@ -748,6 +784,24 @@ function boot(){
     playIdx(Math.max(0,active));
     setTimeout(()=>{measure();onScroll();},300);
   });
+  const trk=$('#ptrack');
+  if(trk){
+    const start=e=>{ SK.drag=true; SK.r=skRatio(e.clientX); paintPlayer(); try{trk.setPointerCapture(e.pointerId);}catch(_){} };
+    const move=e=>{ if(!SK.drag)return; SK.r=skRatio(e.clientX); paintPlayer(); };
+    const end=e=>{ if(!SK.drag)return; SK.drag=false; skApply(SK.r); paintPlayer(); followTick(); };
+    trk.addEventListener('pointerdown',start);
+    trk.addEventListener('pointermove',move);
+    trk.addEventListener('pointerup',end);
+    trk.addEventListener('pointercancel',end);
+    trk.addEventListener('keydown',e=>{
+      const a=A.els[A.cur]; if(!a)return; const d=a.duration||0;
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ a.currentTime=Math.max(0,Math.min(d,a.currentTime+(e.key==='ArrowRight'?5:-5))); e.preventDefault(); paintPlayer(); }
+    });
+  }
+  $('#pfollow').addEventListener('click',()=>{ F.on=!F.on; paintFollow(); if(F.on) followTick(); });
+  ['pointerdown','touchstart','wheel','keydown'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
+  window.addEventListener('scroll',()=>{ if(!F.prog) stopFollow(); },{passive:true});
+  paintFollow();
   $('#pplay').addEventListener('click',()=>{
     const a=A.els[A.cur]; if(!a)return;
     if(a.paused){A.userPaused=false;a.play().catch(()=>{});}else{A.userPaused=true;a.pause();}
