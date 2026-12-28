@@ -175,13 +175,13 @@ details.more .full::-webkit-scrollbar-thumb{background:var(--line);border-radius
 .player .pname{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .player .ptrack{height:2px;background:var(--line);margin-top:6px;border-radius:2px;overflow:hidden}
 .player .ptrack i{display:block;height:100%;width:0;background:var(--gold)}
-.player .ptime{font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.player .ptrack{height:26px;background:transparent;margin-top:0;border-radius:0;overflow:visible;position:relative;
+.player .ptime{font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.player .ptrack{height:26px;background:transparent;margin-top:0;border-radius:0;overflow:visible;position:relative;direction:ltr;
   cursor:pointer;touch-action:none;display:flex;align-items:center}
 .player .ptrack::before{content:'';position:absolute;left:0;right:0;top:50%;height:3px;transform:translateY(-50%);
   background:rgba(255,255,255,.16);border-radius:2px}
 .player .ptrack i{position:relative;display:block;height:3px;width:0;background:var(--gold);border-radius:2px;z-index:1}
-.player .ptrack i::after{content:'';position:absolute;left:-6px;top:50%;width:12px;height:12px;border-radius:50%;
+.player .ptrack i::after{content:'';position:absolute;left:auto;right:-6px;top:50%;width:12px;height:12px;border-radius:50%;
   background:var(--gold);transform:translateY(-50%);box-shadow:0 0 0 4px rgba(200,161,91,.16)}
 .player #pfollow{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:100px;
   padding:5px 9px;flex:0 0 auto;letter-spacing:.2px;transition:.2s}
@@ -475,10 +475,6 @@ html,body{height:100%;overflow:hidden}
 #story>footer{padding:12vh var(--pad) 16vh}
 
 /* preview marker */
-.pvchip{position:fixed;z-index:44;left:var(--pad);top:calc(var(--tb,64px) - 6px);
-  font-family:'PlexAr',sans-serif;font-size:10.5px;letter-spacing:.6px;color:var(--gold);
-  border:1px solid rgba(200,161,91,.35);background:rgba(10,12,11,.86);border-radius:100px;
-  padding:5px 11px;pointer-events:none}
 
 @media (max-aspect-ratio:1/1){
   .sec{min-height:148vh;padding:11vh var(--pad) 13vh;align-items:flex-end}
@@ -517,7 +513,6 @@ html,body{height:100%;overflow:hidden}
 <div class="scrim"></div>
 <div class="vignette"></div>
 <div class="hair"><i></i></div>
-<div class="pvchip">معاينة · مشهد المحور الثالث</div>
 
 <header class="topbar">
   <div class="brand"><span class="brand-mark">ك</span><span>كفاح طيبة<small>نسخة سردية · تجربة</small></span></div>
@@ -676,6 +671,8 @@ function initAudio(){
     const a=new Audio(); a.preload='none';
     a.src='https://3mrma7mad-hash.github.io/kifah-tiba/'+s.audio;
     a.addEventListener('timeupdate',()=>{ if(i===A.cur){ paintPlayer(); followTick(); } });
+    a.addEventListener('loadedmetadata',()=>{ if(i===A.cur) paintPlayer(); });
+    a.addEventListener('durationchange',()=>{ if(i===A.cur) paintPlayer(); });
     a.addEventListener('ended',()=>{ paintPlayer(); chainEnded(i); });
     A.els[i]=a;
   });
@@ -701,10 +698,10 @@ function paintPlayer(){
   if(!s||!s.audio)return;
   const a=A.els[A.cur];
   $('#pname').textContent=s.title||s.headline;
-  const cur=a?a.currentTime:0,dur=(a&&a.duration)||0;
+  const cur=a?a.currentTime:0,dur=(a&&isFinite(a.duration)&&a.duration>0)?a.duration:0;
   const rr=SK.drag?SK.r:(dur?Math.min(1,cur/dur):0);
   $('.ptrack i').style.width=(rr*100)+'%';
-  $('#ptime').textContent=fmt(SK.drag?rr*dur:cur)+(dur?' / '+fmt(dur):'');
+  $('#ptime').textContent=fmt(SK.drag?rr*dur:cur)+' / '+(dur?fmt(dur):'--:--');
   $('#pplay').innerHTML=(a&&!a.paused)?ICO.pause:ICO.play;
   $$('.snd').forEach(n=>n.classList.toggle('live',n.dataset.for===s.id&&a&&!a.paused));
   $('#pmute').textContent=A.muted?'الصوت مقفول':'الصوت شغال';
@@ -712,7 +709,7 @@ function paintPlayer(){
 
 // ---------- seek + follow ----------
 const SK={drag:false,r:0};
-function skRatio(clientX){const t=$('#ptrack');if(!t)return 0;const b=t.getBoundingClientRect();const v=(b.right-clientX)/b.width;return Math.max(0,Math.min(1,v));}
+function skRatio(clientX){const t=$('#ptrack');if(!t)return 0;const b=t.getBoundingClientRect();const v=(clientX-b.left)/b.width;return Math.max(0,Math.min(1,v));}
 function skApply(r){const a=A.els[A.cur];if(!a)return;const d=a.duration||0;if(d)a.currentTime=Math.max(0,Math.min(d,r*d));}
 const F={on:true,raf:0,armTimer:0};
 function paintFollow(){}
