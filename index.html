@@ -197,6 +197,13 @@ details.more .full::-webkit-scrollbar-thumb{background:var(--line);border-radius
 .gate .hint{margin:18px 0 0;font-family:'PlexAr',sans-serif;font-size:11px;color:var(--muted);letter-spacing:.3px}
 .gate .team{margin:26px 0 0;font-family:'PlexAr',sans-serif;font-size:10.5px;color:var(--muted);line-height:1.9;letter-spacing:.2px}
 .gate .team b{color:var(--ink-2);font-weight:400}
+.gate-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.gate .go2{display:inline-flex;align-items:center;gap:9px;border:1px solid rgba(200,161,91,.38);color:var(--gold);
+  background:transparent;padding:12px 20px;border-radius:100px;font-family:'PlexAr',sans-serif;font-size:13px;
+  letter-spacing:.3px;text-decoration:none;transition:.25s}
+.gate .go2:hover{background:rgba(200,161,91,.13);border-color:var(--gold)}
+.gate .go2 svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:430px){.gate-actions{flex-direction:column;gap:10px}.gate .go2{width:100%;justify-content:center}}
 
 /* ---------- footer ---------- */
 footer{position:relative;z-index:3;padding:12vh var(--pad) 16vh;background:linear-gradient(to bottom,transparent,rgba(8,10,9,.94) 30%)}
@@ -481,7 +488,7 @@ body.video .scrim{background:
     <h1>كفاح طيبة</h1>
     <p class="sub">أحمس الأول وطرد الهكسوس من مصر — قصة تُروى بالاسكرول: المشهد يتغيّر مع كل جزء، وصوته يشتغل أول ما توصل له.</p>
     <p class="q"><em>سؤال البحث</em>إلى أي مدى كان أحمس الأول هو صاحب الدور الرئيسي في طرد الهكسوس من مصر؟</p>
-    <button class="go" id="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> ابدأ</button>
+    <div class="gate-actions"><button class="go" id="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> ابدأ</button><a class="go2" href="https://3mrma7mad-hash.github.io/kifah-tiba/kifah-tiba.pdf" download="kifah-tiba.pdf" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg> تحميل البحث PDF</a></div>
     <p class="hint">الصوت يشتغل لوحده مع كل جزء · اسكرول للنهاية</p>
     <p class="team"><b>عمرو محمد إبراهيم الحديدي · محمد عبده السعيد البسيوني · يوسف خالد رزق نصار · محمد شريف محمد مدكور · إسلام محمد ناجح شتيه</b><br>المعلم المشرف: الأستاذ عيسى وهبة كرم الله</p>
   </div>
