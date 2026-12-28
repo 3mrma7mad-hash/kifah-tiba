@@ -36,6 +36,7 @@
 .rs a{color:var(--gold);word-break:break-word}
 .rs .tablewrap{overflow-x:auto}
 
+
 </style>
 <style>:root{
   --bg:#0e100f; --bg-2:#131615; --panel:#121514;
@@ -458,6 +459,27 @@ body.video .scrim{background:
   border:1px solid rgba(200,161,91,.35);background:rgba(10,12,11,.86);border-radius:100px;
   padding:5px 11px;pointer-events:none}
 
+@media (max-aspect-ratio:1/1){
+  .sec{min-height:148vh;padding:11vh var(--pad) 13vh;align-items:flex-end}
+  .copy .eyebrow{font-size:13px;letter-spacing:1.8px;margin-bottom:18px}
+  .copy .hl{font-size:clamp(2.2rem,7.4vw,3rem);line-height:1.45;margin-bottom:26px}
+  .copy .lead{font-size:1.3rem;line-height:2.2;margin-bottom:30px}
+  .copy .beat{margin-bottom:30px}
+  .copy .beat p,.copy .beat span{font-size:1.16rem;line-height:2.15}
+  .copy .facts{gap:14px;margin:34px 0 8px}
+  .copy .fact{padding:13px 15px;min-width:104px}
+  .copy .fact b{font-size:24px}
+  .copy .full{font-size:1.12rem;line-height:2.15;margin-top:30px}
+  .copy .snd{margin-top:32px}
+  .rs{margin-top:34px}
+  .rs .hero-sub{font-size:1.05rem;line-height:2}
+  .rs .qbox{padding:16px 18px;margin-bottom:18px}
+  .rs .qbox p{font-size:1.02rem;line-height:2}
+  .rs table{font-size:14px}
+  .rs td,.rs th{padding:11px 11px;line-height:1.9}
+  .rs ol{font-size:13.5px;line-height:2.1}
+  .rs ol.tl li{min-width:172px;padding:12px 13px}
+}
 </style>
 </head>
 <body class="locked video">
