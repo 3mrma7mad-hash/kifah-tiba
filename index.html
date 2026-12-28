@@ -456,6 +456,24 @@ body.video .scrim{background:
 /* still plates — the picture stays exactly as it was generated: no zoom, no drift, no light or grain motion */
 .s4-plate,.s4-fig{transform:none!important}
 .s4 .s4-i,.s4-light,.s4-grain,.s4-ev,.s4-ev::before,.s4-ev::after{animation:none!important}
+/* ===== sideways chapters: one panel per chapter, a swipe flips to the next ===== */
+html,body{height:100%;overflow:hidden}
+#story{direction:ltr;display:flex;flex-direction:row;flex-wrap:nowrap;
+  height:100vh;height:100dvh;width:100vw;
+  overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;scrollbar-width:none}
+#story::-webkit-scrollbar{display:none}
+#story>section.sec,#story>footer{direction:rtl;flex:0 0 100vw;width:100vw;
+  height:100vh;height:100dvh;min-height:0;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  scroll-snap-align:start;scroll-snap-stop:always;overscroll-behavior-y:contain}
+#story>section.sec{flex-direction:column;justify-content:flex-start;align-items:stretch;scrollbar-width:none}
+#story>section.sec::-webkit-scrollbar{display:none}
+#story>section.sec>.copy{margin-top:auto}
+@media (min-aspect-ratio:1/1){#story>section.sec>.copy{margin-top:0}}
+#story>footer{padding:12vh var(--pad) 16vh}
+
 /* preview marker */
 .pvchip{position:fixed;z-index:44;left:var(--pad);top:calc(var(--tb,64px) - 6px);
   font-family:'PlexAr',sans-serif;font-size:10.5px;letter-spacing:.6px;color:var(--gold);
@@ -523,8 +541,6 @@ body.video .scrim{background:
   <button class="pbtn" id="pplay"></button>
   <div class="meta"><div class="pname" id="pname"></div><div class="ptrack" id="ptrack" role="slider" tabindex="0" aria-label="موضع الصوت"><i></i></div></div>
   <div class="ptime" id="ptime">0:00</div>
-  <button class="topbtn" id="pfollow">تتبع تلقائي</button>
-  <button class="topbtn" id="pnext">التالي</button>
 </div>
 
 <div class="gate" id="gate">
@@ -647,7 +663,7 @@ function buildSections(){
       c.appendChild(d);
     }
     sec.appendChild(c); main.appendChild(sec);
-    const dot=document.createElement('a'); dot.className='dot'; dot.dataset.i=idx; dot.href='#'+s.id;
+    const dot=document.createElement('span'); dot.className='dot'; dot.dataset.i=idx;
     dot.textContent=String(idx+1); $('#rail').appendChild(dot);
   });
 }
@@ -698,26 +714,27 @@ function paintPlayer(){
 const SK={drag:false,r:0};
 function skRatio(clientX){const t=$('#ptrack');if(!t)return 0;const b=t.getBoundingClientRect();const v=(b.right-clientX)/b.width;return Math.max(0,Math.min(1,v));}
 function skApply(r){const a=A.els[A.cur];if(!a)return;const d=a.duration||0;if(d)a.currentTime=Math.max(0,Math.min(d,r*d));}
-const F={on:true,armed:false,raf:0,setAt:0};
-setTimeout(()=>{F.armed=true;},2600);
-function paintFollow(){const b=$('#pfollow');if(!b)return;b.classList.toggle('on',F.on);b.textContent=F.on?'تتبع تلقائي':'تتبع مقفول';}
-function scrollerEl(){ return document.scrollingElement || document.documentElement || document.body; }
+const F={on:true,raf:0,armTimer:0};
+function paintFollow(){}
+function scrollerEl(){ return $('#story'); }
 function followLoop(){
   if(!F.on){ F.raf=0; return; }
   const a=A.els[A.cur];
   if(!a||a.paused||a.ended){ F.raf=0; return; }
   const d=a.duration||0;
-  const sec=document.querySelectorAll('.sec')[active];
-  if(sec&&d>0){
-    const el=scrollerEl();
-    const top=sec.getBoundingClientRect().top+el.scrollTop;
-    const h=sec.offsetHeight||1;
-    const p=Math.max(0,Math.min(1,a.currentTime/d));
-    const room=Math.max(0,h-window.innerHeight*0.62);
-    const target=top+p*room;
-    const cur=el.scrollTop;
-    const diff=target-cur;
-    if(Math.abs(diff)>1){ F.setAt=performance.now(); el.scrollTop=cur+diff*0.10; }
+  const story=$('#story'), sec=secs[active];
+  if(story&&d>0){
+    // the chapter holds its panel; only its own text pans, and only when it is taller than the screen
+    const want=lefts[active]||0, dx=want-story.scrollLeft;
+    if(Math.abs(dx)>1) story.scrollLeft=story.scrollLeft+dx*0.16;
+    if(sec){
+      const room=sec.scrollHeight-sec.clientHeight;
+      if(room>6){
+        const p=Math.max(0,Math.min(1,a.currentTime/d));
+        const diff=p*room-sec.scrollTop;
+        if(Math.abs(diff)>1) sec.scrollTop=sec.scrollTop+diff*0.10;
+      }
+    }
   }
   F.raf=requestAnimationFrame(followLoop);
 }
@@ -731,8 +748,9 @@ function chainEnded(i){
   const j=nextWithAudio(i);
   if(j<0) return;
   const el=scrollerEl();
-  const from=el.scrollTop;
-  const to=(tops[j]||0)+window.innerHeight*0.05;
+  if(!el) return;
+  const from=el.scrollLeft;
+  const to=lefts[j]||0;
   const dist=to-from;
   const dur=Math.max(600,Math.min(1100,Math.abs(dist)*0.6));
   const t0=performance.now();
@@ -741,7 +759,7 @@ function chainEnded(i){
     if(!F.on||A.userPaused){ CH.raf=0; return; }
     const p=Math.min(1,(t-t0)/dur);
     const e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-    el.scrollTop=from+dist*e;
+    el.scrollLeft=from+dist*e;
     onScroll();
     if(p<1){ CH.raf=requestAnimationFrame(step); }
     else{ CH.raf=0; onScroll(); playIdx(j); followTick(); }
@@ -749,9 +767,11 @@ function chainEnded(i){
   CH.raf=requestAnimationFrame(step);
 }
 function stopFollow(e){
-  if(!F.armed)return;
   if(e&&e.target&&e.target.closest&&e.target.closest('#player'))return;
-  if(!F.on)return; F.on=false; paintFollow();
+  if(!F.on)return;
+  F.on=false;
+  clearTimeout(F.armTimer);
+  F.armTimer=setTimeout(()=>{ F.on=true; followTick(); },900);
 }
 
 // ---------- video layer ----------
@@ -778,8 +798,8 @@ function showVideo(i){
 }
 
 // ---------- scroll ----------
-let secs=[],tops=[],heights=[],active=-1;
-function measure(){ secs=$$('.sec'); tops=secs.map(s=>s.getBoundingClientRect().top+window.scrollY); heights=secs.map(s=>s.offsetHeight);
+let secs=[],lefts=[],tops=[],heights=[],active=-1;
+function measure(){ secs=$$('.sec'); lefts=secs.map(s=>s.offsetLeft); tops=lefts; heights=secs.map(s=>s.offsetHeight);
   const tb=$('.topbar'), pl=$('#player'), rl=$('#rail');
   const tv=tb?tb.getBoundingClientRect().height:0;
   const bv=(pl&&getComputedStyle(pl).display!=='none')?pl.getBoundingClientRect().height:0;
@@ -793,24 +813,15 @@ function measure(){ secs=$$('.sec'); tops=secs.map(s=>s.getBoundingClientRect().
   rt.setProperty('--rr',Math.round(rv+8)+'px');
 }
 function onScroll(){
-  const y=window.scrollY,vh=window.innerHeight;
-  const doc=document.documentElement.scrollHeight-vh;
-  $('.hair i').style.width=(doc>0?Math.min(100,y/doc*100):0)+'%';
-  // subject parallax for cut-out sections
-  vids.forEach((o,k)=>{
-    const cw=o.wrap.querySelector&&o.wrap.querySelector('.cutwrap'); if(!cw) return;
-    const sec=document.querySelectorAll('.sec')[k]; if(!sec) return;
-    const top=sec.getBoundingClientRect().top+y, h=sec.offsetHeight||1;
-    const pr=Math.max(-1,Math.min(1,((y-top)/h)*2-1));
-    cw.style.setProperty('--py',pr.toFixed(3));
-    cw.style.setProperty('--px',(pr*0.4).toFixed(3));
-  });
-  const mid=y+vh*0.52;
-  let i=0; for(let k=0;k<tops.length;k++){ if(tops[k]<=mid)i=k; }
+  const story=$('#story'); if(!story) return;
+  const x=story.scrollLeft, vw=window.innerWidth;
+  const max=story.scrollWidth-story.clientWidth;
+  $('.hair i').style.width=(max>0?Math.min(100,x/max*100):0)+'%';
+  const mid=x+vw*0.52;
+  let i=0; for(let k=0;k<lefts.length;k++){ if(lefts[k]<=mid)i=k; }
   if(i!==active){ active=i; $$('.dot').forEach(d=>d.classList.toggle('on',+d.dataset.i===i)); showVideo(i); playIdx(i); }
-  $('#hint').classList.toggle('show',y<vh*0.6);
 }
-function jumpTo(i){ window.scrollTo(0,(tops[i]||0)+window.innerHeight*0.05); onScroll(); }
+function jumpTo(i){ const story=$('#story'); if(!story) return; story.scrollTo({left:lefts[i]||0,behavior:'smooth'}); setTimeout(onScroll,340); }
 
 function setupReveal(){
   if(!('IntersectionObserver' in window)) return;
@@ -827,7 +838,9 @@ function setupReveal(){
   targets.forEach(t=>io.observe(t));
 }
 function boot(){
-  buildSections(); initAudio(); measure(); onScroll(); setupReveal();
+  buildSections();
+  const ft=document.querySelector('footer'); if(ft&&ft.parentNode!==$('#story')) $('#story').appendChild(ft);
+  initAudio(); measure(); onScroll(); setupReveal();
   window.__kt={get A(){return A},get F(){return F},get active(){return active},get tops(){return tops}};
   // audio plays on its own and keeps playing; browsers need one gesture before sound, so arm the first one
   const startAudio=()=>{ if(A.userPaused) return; if(A.cur<0) A.cur=Math.max(0,active); playIdx(A.cur); };
@@ -838,8 +851,19 @@ function boot(){
     if(g&&!g.classList.contains('hide')){ g.classList.add('hide'); document.body.classList.remove('locked'); measure(); onScroll(); }
     startAudio();
   },2200);
-  window.addEventListener('scroll',onScroll,{passive:true});
-  window.addEventListener('resize',()=>{measure();onScroll();});
+  const storyEl=$('#story');
+  storyEl.addEventListener('scroll',onScroll,{passive:true});
+  // a mouse wheel flips chapters sideways too, instead of doing nothing
+  let wheelAt=0;
+  storyEl.addEventListener('wheel',e=>{
+    if(Math.abs(e.deltaY)<=Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    const now=performance.now(); if(now-wheelAt<520) return; wheelAt=now;
+    const j=Math.max(0,Math.min(lefts.length-1,active+(e.deltaY>0?1:-1)));
+    storyEl.scrollTo({left:lefts[j]||0,behavior:'smooth'});
+  },{passive:false});
+  const realign=()=>{ if(storyEl&&active>=0) storyEl.scrollLeft=lefts[active]||0; };
+  window.addEventListener('resize',()=>{measure();realign();onScroll();});
   $('#go').addEventListener('click',()=>{
     // fullscreen must be requested inside this gesture; failure is silent and harmless
     try{
@@ -852,12 +876,13 @@ function boot(){
     }catch(_){}
     $('#gate').classList.add('hide');
     document.body.classList.remove('locked');
+    const st0=$('#story'); if(st0) st0.scrollLeft=0;
     A.userPaused=false;
     F.on=true; paintFollow();
     playIdx(Math.max(0,active));
     setTimeout(()=>{measure();onScroll();},300);
   });
-  const onFsChange=()=>{ setTimeout(()=>{ measure(); onScroll(); if(F.on) followTick(); },140); };
+  const onFsChange=()=>{ setTimeout(()=>{ measure(); if(storyEl&&active>=0) storyEl.scrollLeft=lefts[active]||0; onScroll(); if(F.on) followTick(); },140); };
   ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,onFsChange));
   const trk=$('#ptrack');
   if(trk){
@@ -873,7 +898,6 @@ function boot(){
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ a.currentTime=Math.max(0,Math.min(d,a.currentTime+(e.key==='ArrowRight'?5:-5))); e.preventDefault(); paintPlayer(); }
     });
   }
-  $('#pfollow').addEventListener('click',()=>{ F.on=!F.on; paintFollow(); if(F.on) followTick(); });
   ['touchmove','wheel'].forEach(e=>window.addEventListener(e,stopFollow,{passive:true}));
   window.addEventListener('touchmove',stopFollow,{passive:true});
   paintFollow();
@@ -883,8 +907,6 @@ function boot(){
     paintPlayer();
   });
   $('#pmute').addEventListener('click',()=>{A.muted=!A.muted;A.els.forEach(a=>{if(a)a.muted=A.muted;});paintPlayer();});
-  $('#pnext').addEventListener('click',()=>{ if(active<SEC.length-1) jumpTo(active+1); });
-  $$('.dot').forEach(d=>d.addEventListener('click',e=>{e.preventDefault();jumpTo(+d.dataset.i);}));
   const q=new URLSearchParams(location.search);
   if(q.has('s')){ $('#gate').classList.add('hide'); document.body.classList.remove('locked');
     setTimeout(()=>{measure();jumpTo(+q.get('s'));},200); }
